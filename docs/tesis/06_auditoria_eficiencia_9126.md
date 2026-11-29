@@ -57,6 +57,20 @@ El resultado se calcula por escenario y se muestra junto al numerador y denomina
 
 ## Resultados verificables de esta revisión
 
+### Tabla de evidencias del dispositivo
+
+Fecha de comprobación: **26-11-2026, America/Bogota**. El teléfono conectado reportó modelo `2409BRN2CY`, Android 16 / API 36.
+
+| Versión | Dispositivo | Operación | Resultado observado | Evidencia | Métrica |
+|---|---|---|---|---|---|
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Consultar paquete y ruta instalada con ADB | Paquete `com.leguia.cotizadoria` está instalado; `versionCode=9`, `versionName=1.5.1`; APK en `/data/app/.../base.apk` | salida ADB de esta sesión; versión visible en captura siguiente | no aplica |
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Abrir `MainActivity` | Activity en primer plano, proceso `22532` vivo; no se encontró `FATAL` en las últimas 1200 líneas de logcat consultadas | [Captura de Inicio 1.5.1](evidencias/android-home-1.5.1.png) | Inicio verificado funcionalmente; no es medición de latencia |
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Reinstalación/actualización con `adb install -r` | Android devolvió `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`. No se desinstaló ni se borraron datos; el paquete 1.5.1 ya permaneció instalado | salida ADB de esta sesión | causa: instalación adicional cancelada/restringida por Android |
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Tocar controles para probar inicio de sesión y el ojo | No ejecutado: Android rechazó la inyección de toques ADB con `SecurityException: ... INJECT_EVENTS` | salida ADB de esta sesión | requiere interacción física del usuario |
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Prueba UI instrumentada de contraseña | No ejecutada en teléfono; su compilación Kotlin sí pasó en la verificación anterior y la instalación del test fue cancelada por el sistema | matriz `04_matriz_pruebas_evidencia.md` | cero casos instrumentados ejecutados |
+| 1.5.1 (9) | Proyecto Firebase `cotizador-leguia-poolns-2026` | Publicar en App Distribution | No confirmado: Firebase CLI terminó con código 1 sin devolver identificador ni URL. No se afirma que se haya publicado | no hay artefacto remoto verificable para esta versión | pendiente |
+| 1.5.1 (9) | `2409BRN2CY`, Android 16 / API 36 | Iniciar sesión, cotizar y validar lectura/escritura cloud | No ejecutado en esta sesión; requiere interacción con el teléfono | pendiente | `durationMillis`, tiempos Firestore y análisis de recursos no disponibles |
+
 | Verificación | Resultado | Límite |
 |---|---|---|
 | Unit tests Android | `testDebugUnitTest` terminó correctamente | No prueba comportamiento de red o UX en teléfono. |
@@ -67,7 +81,7 @@ El resultado se calcula por escenario y se muestra junto al numerador y denomina
 | Escritura Firestore desde Android | Un documento 1.5.0 (8) visible en consola | Una sola operación de prueba, no muestra ni resultado estadístico. |
 | Lectura Firestore desde Android 1.5.1 | Pendiente | Debe instalarse y consultar con una cuenta autorizada. |
 | CPU, RSS, TX/RX y cumplimiento | No medido | Requiere Profiler/Perfetto y protocolo aprobado. |
-| Distribución Firebase 1.5.1 | Pendiente de confirmación | La distribución previa 1.5.0 (8) sí quedó asignada al tester. |
+| Distribución Firebase 1.5.1 | No confirmada; CLI devolvió código 1 sin detalle accionable | La distribución previa 1.5.0 (8) sí quedó asignada al tester. |
 
 ## Procedimiento reproducible pendiente
 

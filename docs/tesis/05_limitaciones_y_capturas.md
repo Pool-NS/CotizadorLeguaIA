@@ -23,7 +23,7 @@ Android documenta que `allowBackup=false` puede no impedir transferencias direct
 
 ## Capturas de interfaces verificadas
 
-**Estado:** comprobación parcial en teléfono físico `2409BRN2CY` (Android 16 / API 36): la versión 1.5.0 se instaló, abrió y produjo un registro observado en Firestore. La prueba de interfaz de mostrar/ocultar contraseña de 1.5.1 compila, pero Android canceló la instalación instrumentada (`INSTALL_FAILED_USER_RESTRICTED`); por ello no se reporta como ejecutada. Las capturas seguras de Inicio, Formulario, Resumen, Panel, Tarifas y Stock siguen pendientes; no se usan previews como evidencia ejecutada.
+**Estado al 26-11-2026:** teléfono físico `2409BRN2CY` (Android 16 / API 36) detectado por ADB. ADB confirmó `com.leguia.cotizadoria`, `versionCode=9`, `versionName=1.5.1`; la pantalla principal abrió, el proceso permaneció activo y no apareció `FATAL` en la consulta reciente de logcat. [Captura real de Inicio 1.5.1](evidencias/android-home-1.5.1.png). La orden de reinstalación devolvió `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`, pero la versión 1.5.1 ya estaba instalada; no se desinstaló ni se borraron datos. Para la prueba visual del ojo y el inicio de sesión, ADB recibió `SecurityException` por falta de permiso `INJECT_EVENTS`; requiere interacción física. Las capturas de Formulario, Resumen, Panel, Tarifas y Stock siguen pendientes.
 
 Para completar la evidencia visual, compilar e instalar el APK Debug en un emulador configurado o un dispositivo de prueba autorizado y capturar, como mínimo: Inicio, Formulario por servicio, Resumen, Panel, Tarifas y Stock. Anotar dispositivo, Android, `versionName`, estado de backend y si los datos son de prueba. No incluir datos reales de clientes.
 

@@ -6,7 +6,7 @@
 **Versión base observada:** 1.5.0, `versionCode` 8. **Versión local actual:** 1.5.1, `versionCode` 9.
 **Fecha de auditoría inicial:** 2026-11-19; actualización Firebase y eficiencia: 2026-11-26.
 
-La auditoría inicial corresponde a los commits `72801f8` y `cc07eab`; sus resultados no son resultados de compilación de la rama Firebase. En 1.5.0 se confirmó una escritura Android en Firestore. La versión 1.5.1 añade lectura remota y espera ser instalada/verificada. La nueva prueba instrumentada de UI compila, pero Android canceló su instalación; no se reporta como aprobada.
+La auditoría inicial corresponde a los commits `72801f8` y `cc07eab`; sus resultados no son resultados de compilación de la rama Firebase. En 1.5.0 se confirmó una escritura Android en Firestore. El 26-11-2026 ADB verificó que 1.5.1 está instalada en un teléfono Android y que MainActivity abrió. La consulta remota de 1.5.1 aún requiere interacción en el teléfono. La nueva prueba instrumentada de UI compila, pero Android canceló su instalación; no se reporta como aprobada.
 
 ## Documentos
 
@@ -16,6 +16,7 @@ La auditoría inicial corresponde a los commits `72801f8` y `cc07eab`; sus resul
 - [Matriz de requisitos, pruebas y evidencia](04_matriz_pruebas_evidencia.md): trazabilidad verificable, resultados y pendientes.
 - [Limitaciones y capturas](05_limitaciones_y_capturas.md): límites conocidos y estado de capturas visuales.
 - [Auditoría de eficiencia ISO/IEC 9126](06_auditoria_eficiencia_9126.md): alcance de mediciones, propuestas de umbral y estado verificable.
+- [Anexo 07: documentación de ingeniería del software](anexo-07/README.md): nueve fases, arquitectura real, diagrama de desarrollo asistido por IA, matrices de trazabilidad y prompts recuperables.
 - [Firebase: configuración y despliegue](../firebase/CONFIGURACION_Y_DESPLIEGUE.md): servicios conectados por código y pasos para usar un proyecto real.
 - [Plan de medición de eficiencia](../../qa/firebase/plan-medicion-eficiencia.md): medidas, condiciones y umbrales candidatos pendientes de aprobación.
 
