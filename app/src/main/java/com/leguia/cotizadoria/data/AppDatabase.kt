@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NecesidadAbastecimientoEntity::class,
         PrediccionEntity::class
     ],
-    version = 7,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -202,7 +202,7 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "INSERT INTO parametro_precio (servicioId, concepto, precioUnitario, unidadMedida, activo) VALUES (?, ?, ?, ?, 1)",
-                    arrayOf(toldoServiceId, concept, tariff.price, "cotización")
+                    arrayOf<Any?>(toldoServiceId, concept, tariff.price, "cotización")
                 )
             }
         }
@@ -213,6 +213,35 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `stock` ADD COLUMN `medidaPresentacion` TEXT")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `fechaHoraPrecioComunicado` INTEGER")
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `capturaComunicacionCompleta` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `firebaseDocumentId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE `cotizacion` SET `firebaseDocumentId` = lower(hex(randomblob(16)))")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_cotizacion_firebaseDocumentId` ON `cotizacion` (`firebaseDocumentId`)")
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `firebaseOwnerUid` TEXT")
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `firebaseSyncState` TEXT NOT NULL DEFAULT 'LOCAL_ONLY'")
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cotizacion` ADD COLUMN `durationMillis` INTEGER")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -220,7 +249,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cotizador_leguia_db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

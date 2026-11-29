@@ -1,21 +1,31 @@
 import java.util.Properties
 
+plugins {
+    alias(libs.plugins.android.application)
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
+    id("jacoco")
+}
+
 val localProperties = Properties().apply {
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.exists()) localPropertiesFile.inputStream().use { load(it) }
 }
 val debugAiBackendUrl = localProperties.getProperty("aiBackendUrl", "http://10.0.2.2:8000")
 val releaseAiBackendUrl = localProperties.getProperty("aiBackendUrlRelease", "")
+val firebaseOrganizationId = localProperties.getProperty("firebaseOrganizationId", "").trim()
+val firebaseServicesFile = project.file("google-services.json")
+val firebaseEnabled = firebaseServicesFile.isFile && firebaseOrganizationId.isNotBlank()
 require(releaseAiBackendUrl.isBlank() || releaseAiBackendUrl.startsWith("https://")) {
     "aiBackendUrlRelease must use HTTPS."
 }
 
-plugins {
-    alias(libs.plugins.android.application)
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("kotlin-kapt")
-    id("jacoco")
+if (firebaseEnabled) {
+    pluginManager.apply("com.google.gms.google-services")
+    pluginManager.apply("com.google.firebase.crashlytics")
+    pluginManager.apply("com.google.firebase.firebase-perf")
+    pluginManager.apply("com.google.firebase.appdistribution")
 }
 
 jacoco {
@@ -50,8 +60,14 @@ android {
         applicationId = "com.leguia.cotizadoria"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 9
+        versionName = "1.5.1"
+        buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
+        buildConfigField(
+            "String",
+            "FIREBASE_ORGANIZATION_ID",
+            "\"${firebaseOrganizationId.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -92,6 +108,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -101,7 +118,15 @@ dependencies {
     // Persistencia local tipada con Room y SQLite.
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    kapt(libs.androidx.room.compiler)
+    ksp(libs.androidx.room.compiler)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.perf)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
