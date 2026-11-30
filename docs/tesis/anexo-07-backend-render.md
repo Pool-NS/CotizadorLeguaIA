@@ -61,7 +61,8 @@ La clave que se incluyó antes en el chat debe revocarse si aún está activa. C
 | `POST /v1/interpret` devuelve campos | Solicitud ficticia y respuesta del endpoint | HTTP 200 verificado el 2026-11-30; requiere revisión humana |
 | Android usa base HTTPS | `local.properties` local: `aiBackendUrl` y `aiBackendUrlRelease` | URL configurada localmente; archivo ignorado por Git |
 | Android compila con URL HTTPS | Resultado `:app:assembleDebug` | Compilación Debug exitosa el 2026-11-30; no es una APK Release firmada |
-| Android recibe interpretación real de Gemini | Captura del teléfono y versión/commit | Pendiente: ADB no detectó un dispositivo conectado durante la verificación |
+| Android instalada y abierta | ADB: paquete `com.leguia.cotizadoria`, `versionName=1.5.1`, `versionCode=9`; revisión inmediata de `logcat` | Instalación de actualización y apertura correctas; no se detectó excepción fatal. No se envió una solicitud desde la interfaz durante esta comprobación |
+| Android recibe interpretación real de Gemini desde la interfaz | Captura del teléfono con versión y respuesta | Pendiente: se verificó Gemini mediante `POST /v1/interpret` en Render, pero no se lanzó una solicitud desde la pantalla del teléfono |
 | Pruebas automatizadas del backend | Resultado de `python -m unittest discover -s tests -v` | Se ejecutarán como prueba local del contrato/mocks; no acreditan deploy ni acceso real a Gemini |
 
 ## Referencias de implementación
