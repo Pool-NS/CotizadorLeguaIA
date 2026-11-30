@@ -6,7 +6,13 @@ El repositorio contiene `backend/api/app.py`, `backend/api/requirements.txt` y `
 
 La app Android construye la URL base desde `aiBackendUrl` para Debug y `aiBackendUrlRelease` para Release. El cliente agrega `/v1/interpret`; Gradle rechaza que la URL Release no use HTTPS. La clave Gemini no se incluye en la APK.
 
-**Estado al preparar este anexo:** existe configuración y documentación, pero no evidencia del panel de Render ni de un deploy funcional. La URL predicha a partir del nombre del Blueprint, `https://cotizador-leguia-api.onrender.com/health`, no resolvió DNS al intentar comprobarla; puede no existir aún o el servicio puede tener otro nombre. No se desplegó ni se creó un servicio en esta tarea. No debe afirmarse que está alojado hasta comprobar el servicio real y su URL en Render.
+**Estado verificado el 2026-11-30:** Render creó el Blueprint `CotizadorLeguaIA` y el Web Service `cotizador-leguia-api` en el plan Free. El último deploy observado quedó **Live** desde la rama `main`, commit `72801f8` (`ci: retain CodeQL SARIF without GitHub Code Scanning`), con duración aproximada de 44,5 segundos. Render asignó `https://cotizador-leguia-api-bddr.onrender.com`.
+
+Pruebas realizadas desde el navegador:
+
+- `GET https://cotizador-leguia-api-bddr.onrender.com/health` devolvió HTTP 200 con `{"ok":true,"ai_configured":true}`.
+- `POST https://cotizador-leguia-api-bddr.onrender.com/v1/interpret` con el texto ficticio `Quiero una carpa de 3 por 2 metros` devolvió HTTP 200. Gemini identificó `Carpas`, largo 3 m y ancho 2 m; dejó material como faltante, marcó ambigüedad sobre carpa abierta/cerrada y exigió revisión humana.
+- Estos resultados acreditan el servicio en Render y una respuesta funcional de Gemini en la fecha indicada. No acreditan disponibilidad continua, despliegue de una APK Release ni una prueba desde un teléfono Android.
 
 ## Guía de despliegue en Render
 
@@ -50,11 +56,12 @@ La clave que se incluyó antes en el chat debe revocarse si aún está activa. C
 
 | Prueba | Evidencia que debe guardarse | Estado comprobado en este trabajo |
 |---|---|---|
-| Render informa servicio Live y commit desplegado | Captura del Dashboard/Events | Pendiente; no se desplegó |
-| `GET /health` responde `ok=true` y `ai_configured=true` | Respuesta JSON, URL y fecha | Pendiente; el host derivado de `render.yaml` no resolvió DNS |
-| `POST /v1/interpret` devuelve campos | Código HTTP y respuesta ficticia | Pendiente de URL pública y clave gestionada por el usuario |
-| Android usa base HTTPS | Variante/versión y valor base sin credenciales | El código lo admite para Release; falta validar una URL activa |
-| Android recibe interpretación real de Gemini | Captura del teléfono y versión/commit | Pendiente; no se hizo llamada real desde el dispositivo |
+| Render informa servicio Live y commit desplegado | Dashboard de Render: servicio `cotizador-leguia-api`, URL pública y commit `72801f8` | Verificado el 2026-11-30; captura descargable pendiente |
+| `GET /health` responde `ok=true` y `ai_configured=true` | Respuesta JSON del host público | HTTP 200 verificado el 2026-11-30 |
+| `POST /v1/interpret` devuelve campos | Solicitud ficticia y respuesta del endpoint | HTTP 200 verificado el 2026-11-30; requiere revisión humana |
+| Android usa base HTTPS | `local.properties` local: `aiBackendUrl` y `aiBackendUrlRelease` | URL configurada localmente; archivo ignorado por Git |
+| Android compila con URL HTTPS | Resultado `:app:assembleDebug` | Compilación Debug exitosa el 2026-11-30; no es una APK Release firmada |
+| Android recibe interpretación real de Gemini | Captura del teléfono y versión/commit | Pendiente: ADB no detectó un dispositivo conectado durante la verificación |
 | Pruebas automatizadas del backend | Resultado de `python -m unittest discover -s tests -v` | Se ejecutarán como prueba local del contrato/mocks; no acreditan deploy ni acceso real a Gemini |
 
 ## Referencias de implementación
