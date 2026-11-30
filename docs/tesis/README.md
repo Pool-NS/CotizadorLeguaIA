@@ -17,6 +17,8 @@ La auditoría inicial corresponde a los commits `72801f8` y `cc07eab`; sus resul
 - [Limitaciones y capturas](05_limitaciones_y_capturas.md): límites conocidos y estado de capturas visuales.
 - [Auditoría de eficiencia ISO/IEC 9126](06_auditoria_eficiencia_9126.md): alcance de mediciones, propuestas de umbral y estado verificable.
 - [Firebase: configuración y despliegue](../firebase/CONFIGURACION_Y_DESPLIEGUE.md): servicios conectados por código y pasos para usar un proyecto real.
+- [Anexo 07: backend y Render](anexo-07-backend-render.md): configuración existente, estado verificable, despliegue manual, pruebas de salud/IA y evidencia para sustentación.
+- [Sincronización de tarifas](../firebase/SINCRONIZACION_TARIFAS.md): diseño Room–Firestore, permisos, conflictos y demostración en consola.
 - [Plan de medición de eficiencia](../../qa/firebase/plan-medicion-eficiencia.md): medidas, condiciones y umbrales candidatos pendientes de aprobación.
 
 ## Cómo interpretar esta evidencia

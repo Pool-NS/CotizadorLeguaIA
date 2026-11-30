@@ -72,8 +72,22 @@ class CotizadorRepository(
         parametroPrecioDao.obtenerPorServicio(servicioId)
     fun obtenerTodosLosParametrosActivos() = parametroPrecioDao.obtenerTodosActivos()
     fun obtenerHistorialTarifas() = parametroPrecioDao.obtenerHistorialCompleto()
-    suspend fun guardarTarifaAprobada(servicioId: Int, largo: Double, ancho: Double, variant: String, material: String, precio: Double) =
-        parametroPrecioDao.guardarTarifaAprobada(servicioId, DimensionPriceKey.forSize(largo, ancho, variant, material), precio)
+    suspend fun guardarTarifaAprobada(
+        servicioId: Int,
+        largo: Double,
+        ancho: Double,
+        variant: String,
+        material: String,
+        precio: Double,
+        organizationId: String?,
+        editorUid: String?
+    ) = parametroPrecioDao.guardarTarifaAprobada(
+        servicioId,
+        DimensionPriceKey.forSize(largo, ancho, variant, material),
+        precio,
+        organizationId,
+        editorUid
+    )
 
     // Trazabilidad y Errores
     suspend fun registrarEvento(evento: EventoTrazabilidadEntity) = trazabilidadDao.insertarEvento(evento)

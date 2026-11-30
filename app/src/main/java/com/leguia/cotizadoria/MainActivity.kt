@@ -54,6 +54,7 @@ import com.leguia.cotizadoria.screens.PantallaSeleccionServicio
 import com.leguia.cotizadoria.viewmodel.CotizadorViewModel
 import com.leguia.cotizadoria.firebase.CloudQuoteSummary
 import com.leguia.cotizadoria.firebase.FirebaseCloudRepository
+import com.leguia.cotizadoria.firebase.FirebaseTariffRepository
 import com.leguia.cotizadoria.firebase.FirebaseTraceRecorder
 import com.leguia.cotizadoria.firebase.NoOpTraceRecorder
 import com.leguia.cotizadoria.firebase.FirebaseSyncScheduler
@@ -86,6 +87,14 @@ class MainActivity : ComponentActivity() {
                 quoteDao = db.cotizacionDao(),
                 organizationId = BuildConfig.FIREBASE_ORGANIZATION_ID,
                 appVersion = BuildConfig.VERSION_NAME
+            )
+        } else null
+        val firebaseTariffs = if (BuildConfig.FIREBASE_ENABLED) {
+            FirebaseTariffRepository(
+                auth = FirebaseAuth.getInstance(),
+                firestore = FirebaseFirestore.getInstance(),
+                tariffDao = db.parametroPrecioDao(),
+                organizationId = BuildConfig.FIREBASE_ORGANIZATION_ID
             )
         } else null
         val repository = CotizadorRepository(
@@ -124,6 +133,9 @@ class MainActivity : ComponentActivity() {
             var cloudBusy by remember { mutableStateOf(false) }
             var cloudStatus by remember { mutableStateOf<String?>(null) }
             var remoteQuotes by remember { mutableStateOf<List<CloudQuoteSummary>?>(null) }
+            var tariffCloudStatus by remember { mutableStateOf<String?>(null) }
+            var tariffCloudBusy by remember { mutableStateOf(false) }
+            var returnToTariffsAfterCloudLogin by remember { mutableStateOf(false) }
 
             LaunchedEffect(firebaseCloud) {
                 if (firebaseCloud?.currentUserId != null) {
@@ -251,7 +263,8 @@ class MainActivity : ComponentActivity() {
                                                     } else {
                                                         "Cuenta verificada. Sincronizadas: ${summary.uploaded}; pendientes: ${summary.failed}. ${remoteQuotes?.size ?: "No se pudieron consultar"} cotizaciones leídas de Firestore."
                                                     }
-                                                    pantallaActual = DestinoPantalla.INICIO
+                                                    pantallaActual = if (returnToTariffsAfterCloudLogin) DestinoPantalla.PANEL_ADMIN else DestinoPantalla.INICIO
+                                                    returnToTariffsAfterCloudLogin = false
                                                 }
                                                 .onFailure {
                                                     cloudStatus = "No se pudo iniciar sesión. Verifica la cuenta, conexión y permiso del responsable."
@@ -301,7 +314,10 @@ class MainActivity : ComponentActivity() {
                                         cloudStatus = "Sesión cerrada. Las cotizaciones nuevas quedarán solo en este teléfono."
                                     }
                                 },
-                                onBack = { pantallaActual = DestinoPantalla.INICIO }
+                                onBack = {
+                                    pantallaActual = if (returnToTariffsAfterCloudLogin) DestinoPantalla.PANEL_ADMIN else DestinoPantalla.INICIO
+                                    returnToTariffsAfterCloudLogin = false
+                                }
                             )
                         }
 
@@ -313,8 +329,38 @@ class MainActivity : ComponentActivity() {
                                 tarifas = historialTarifas,
                                 movimientosStock = movimientosStock,
                                 onGuardarTarifa = { servicioId, largo, ancho, variante, material, precio ->
-                                    viewModel.guardarTarifaAprobada(servicioId, largo, ancho, variante, material, precio) { error ->
+                                    viewModel.guardarTarifaAprobada(
+                                        servicioId, largo, ancho, variante, material, precio,
+                                        BuildConfig.FIREBASE_ORGANIZATION_ID.takeIf { BuildConfig.FIREBASE_ENABLED },
+                                        firebaseCloud?.currentUserId
+                                    ) { error ->
                                         Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                tariffCloudStatus = tariffCloudStatus,
+                                tariffCloudBusy = tariffCloudBusy,
+                                tariffCloudSignedIn = firebaseCloud?.currentUserId != null,
+                                onSincronizarTarifas = {
+                                    val cloud = firebaseTariffs
+                                    if (cloud == null) {
+                                        tariffCloudStatus = "Firebase no está configurado en esta compilación. Las tarifas locales siguen disponibles."
+                                    } else if (firebaseCloud?.currentUserId == null) {
+                                        returnToTariffsAfterCloudLogin = true
+                                        pantallaActual = DestinoPantalla.ACCESO_NUBE
+                                    } else {
+                                        tariffCloudBusy = true
+                                        tariffCloudStatus = null
+                                        lifecycleScope.launch {
+                                            val result = runCatching { cloud.synchronize() }
+                                            tariffCloudStatus = result.fold(
+                                                onSuccess = { summary ->
+                                                    val permission = if (summary.writeAuthorized) "" else " Tu cuenta puede consultar, pero necesita rol admin/owner para publicar cambios."
+                                                    "Firestore: ${summary.downloaded} nuevas, ${summary.uploaded} enviadas, ${summary.conflicts} conflictos y ${summary.pending} pendientes.$permission"
+                                                },
+                                                onFailure = { "No se completó la sincronización. Se conservaron las tarifas locales; verifica conexión y permisos." }
+                                            )
+                                            tariffCloudBusy = false
+                                        }
                                     }
                                 },
                                 onRegistrarIngreso = { nombre, tipo, cantidad, unidad, medida, motivo, resultado ->

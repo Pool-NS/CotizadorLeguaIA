@@ -50,6 +50,10 @@ fun PantallaPanelAdmin(
     tarifas: List<ParametroPrecioEntity>,
     movimientosStock: List<StockMovementRow>,
     onGuardarTarifa: (Int, Double, Double, String, String, Double) -> Unit,
+    tariffCloudStatus: String?,
+    tariffCloudBusy: Boolean,
+    tariffCloudSignedIn: Boolean,
+    onSincronizarTarifas: () -> Unit,
     onRegistrarIngreso: (String, String, Double, String, String?, String, (String?) -> Unit) -> Unit,
     onRegistrarAjusteStock: (String, Double, String, String, String, (String?) -> Unit) -> Unit,
     onRegistrarResultado: (CotizacionEntity, QuoteStatus) -> Unit,
@@ -64,7 +68,16 @@ fun PantallaPanelAdmin(
         if (mostrarTarifas) mostrarTarifas = false else mostrarInventario = false
     }
     if (mostrarTarifas) {
-        PantallaTarifas(servicios, tarifas, onGuardarTarifa, onVolver = { mostrarTarifas = false })
+        PantallaTarifas(
+            servicios = servicios,
+            tarifas = tarifas,
+            onGuardar = onGuardarTarifa,
+            cloudStatus = tariffCloudStatus,
+            cloudBusy = tariffCloudBusy,
+            cloudSignedIn = tariffCloudSignedIn,
+            onSyncCloud = onSincronizarTarifas,
+            onVolver = { mostrarTarifas = false }
+        )
         return
     }
     if (mostrarInventario) {

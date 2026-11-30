@@ -10,6 +10,47 @@ service cloud.firestore {
       return signedIn() && exists(memberPath) && get(memberPath).data.active == true;
     }
 
+    function tariffManager(orgId) {
+      let memberPath = /databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid);
+      return activeMember(orgId)
+        && get(memberPath).data.role in ['owner', 'admin'];
+    }
+
+    function validTariffEditor(orgId, editorUid) {
+      return editorUid == null || (
+        editorUid is string
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(editorUid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(editorUid)).data.active == true
+      );
+    }
+
+    function validTariffShape(orgId, tariffId) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'tariffId', 'serviceId', 'concept', 'unitPrice', 'unit', 'active',
+          'revision', 'baseRevision', 'editedByUid', 'updatedByUid', 'clientUpdatedAtMillis',
+          'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'tariffId', 'serviceId', 'concept', 'unitPrice', 'unit', 'active',
+          'revision', 'baseRevision', 'editedByUid', 'updatedByUid', 'clientUpdatedAtMillis',
+          'updatedAt', 'schemaVersion'
+        ])
+        && data.tariffId == tariffId
+        && data.serviceId is int && data.serviceId >= 1 && data.serviceId <= 3
+        && data.concept is string && data.concept.matches('^MEDIDA:.*') && data.concept.size() <= 180
+        && data.unitPrice is number && data.unitPrice > 0
+        && data.unit == 'cotización'
+        && data.active == true
+        && data.revision is string && data.revision.size() == 36
+        && (data.baseRevision == null || (data.baseRevision is string && data.baseRevision.size() == 36))
+        && validTariffEditor(orgId, data.editedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis > 0
+        && data.updatedAt == request.time
+        && data.schemaVersion == 1;
+    }
+
     function validQuoteShape(quoteId) {
       let data = request.resource.data;
       return data.keys().hasAll([
@@ -59,6 +100,17 @@ service cloud.firestore {
 
     match /organizations/{orgId}/performanceRuns/{runId} {
       allow read, write: if false;
+    }
+
+    match /organizations/{orgId}/tariffs/{tariffId} {
+      allow get, list: if activeMember(orgId);
+      allow create: if tariffManager(orgId)
+        && validTariffShape(orgId, tariffId)
+        && request.resource.data.baseRevision == null;
+      allow update: if tariffManager(orgId)
+        && validTariffShape(orgId, tariffId)
+        && request.resource.data.baseRevision == resource.data.revision;
+      allow delete: if false;
     }
 
     match /{document=**} {

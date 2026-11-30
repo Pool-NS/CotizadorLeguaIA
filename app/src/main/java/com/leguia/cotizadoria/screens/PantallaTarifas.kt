@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +39,10 @@ fun PantallaTarifas(
     servicios: List<ServicioEntity>,
     tarifas: List<ParametroPrecioEntity>,
     onGuardar: (Int, Double, Double, String, String, Double) -> Unit,
+    cloudStatus: String?,
+    cloudBusy: Boolean,
+    cloudSignedIn: Boolean,
+    onSyncCloud: () -> Unit,
     onVolver: () -> Unit
 ) {
     val lengths = remember { mutableStateMapOf<Int, String>() }
@@ -55,6 +60,23 @@ fun PantallaTarifas(
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         EncabezadoPantalla("Tarifas", onVolver, subtitulo = "Consulta y configuración de precios")
         Text("Los precios vigentes se usan al cotizar. Los anteriores quedan en el historial.", style = MaterialTheme.typography.bodySmall)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Copia en la nube", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    cloudStatus ?: if (cloudSignedIn) "Tarifas locales listas para sincronizar." else "Las tarifas siguen funcionando en este teléfono. Inicia sesión para consultar Firestore.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    "Si hay conflicto, la app conserva el precio local. Revisa el precio aprobado y guárdalo de nuevo para confirmar una nueva versión.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = onSyncCloud, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) {
+                    if (cloudBusy) CircularProgressIndicator() else Text(if (cloudSignedIn) "Sincronizar tarifas" else "Iniciar sesión y sincronizar")
+                }
+            }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it.take(60) },

@@ -81,9 +81,19 @@ class CotizadorViewModel(
     val historialTarifas = repository.obtenerHistorialTarifas()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun guardarTarifaAprobada(servicioId: Int, largo: Double, ancho: Double, variant: String, material: String, precio: Double, onError: (String) -> Unit) {
+    fun guardarTarifaAprobada(
+        servicioId: Int,
+        largo: Double,
+        ancho: Double,
+        variant: String,
+        material: String,
+        precio: Double,
+        organizationId: String?,
+        editorUid: String?,
+        onError: (String) -> Unit
+    ) {
         viewModelScope.launch {
-            runCatching { repository.guardarTarifaAprobada(servicioId, largo, ancho, variant, material, precio) }
+            runCatching { repository.guardarTarifaAprobada(servicioId, largo, ancho, variant, material, precio, organizationId, editorUid) }
                 .onFailure { onError(it.message ?: "No se pudo guardar la tarifa.") }
         }
     }
