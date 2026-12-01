@@ -20,6 +20,7 @@ La auditoría inicial corresponde a los commits `72801f8` y `cc07eab`; sus resul
 - [Anexo 07: backend y Render](anexo-07-backend-render.md): configuración existente, estado verificable, despliegue manual, pruebas de salud/IA y evidencia para sustentación.
 - [Sincronización de tarifas](../firebase/SINCRONIZACION_TARIFAS.md): diseño Room–Firestore, permisos, conflictos y demostración en consola.
 - [Plan de medición de eficiencia](../../qa/firebase/plan-medicion-eficiencia.md): medidas, condiciones y umbrales candidatos pendientes de aprobación.
+- [Paquete de instrumentos para la evaluación](evaluacion/README.md): lista de cotejo provisional, fichas de eficiencia/interacción, matriz de trazabilidad, equivalencia PRE/POST y plan del dashboard. Todo está pendiente de aprobación y no contiene resultados.
 
 ## Cómo interpretar esta evidencia
 

@@ -1,0 +1,17 @@
+ID;Requisito observable provisional;Módulo o evidencia;Verificación propuesta;Estado;Fecha;Versión;Commit;Evidencia;Notas
+IF-01;Seleccionar servicio e iniciar flujo;PantallaSeleccionServicio.kt;Elegir servicio y comprobar formulario;NO EVALUADO;;;;;
+IF-02;Completar y validar medidas, material y opciones;PantallaFormularioServicio.kt;Probar datos válidos y validaciones definidas;NO EVALUADO;;;;;
+IF-03;Solicitar interpretación IA opcional y revisar propuesta;BackendGenerativeAiClient.kt;Probar revisión/corrección y alternativa manual;NO EVALUADO;;;;;
+IF-04;Calcular precio con parámetros disponibles, sin inventar tarifa;Pricing.kt y ParametroPrecioDao.kt;Contrastar casos comerciales aprobados;NO EVALUADO;;;;;
+IF-05;Mostrar resumen y confirmación declarada de comunicación;PantallaResumenPrecio.kt y CotizacionEntity.kt;Verificar resumen, marca y timestamps;NO EVALUADO;;;;;
+IF-06;Guardar/consultar cotizaciones locales;Room y CotizacionDao.kt;Guardar y comprobar persistencia/consulta;NO EVALUADO;;;;;
+IF-07;Registrar resultado comercial;QuoteWorkflow.kt y PantallaPanelAdmin.kt;Probar transiciones permitidas y rechazadas;NO EVALUADO;;;;;
+IF-08;Consultar y mantener tarifas según reglas existentes;PantallaTarifas.kt y FirebaseTariffRepository.kt;Verificar permisos y sincronización;NO EVALUADO;;;;;
+IF-09;Registrar stock y movimientos;PantallaInventario.kt y StockMovementRules.kt;Probar ingreso/ajuste y persistencia;NO EVALUADO;;;;;
+IF-10;Consultar métricas operativas y filtros;PantallaPanelAdmin.kt y GraficosDashboard.kt;Conciliar agregados contra registros;NO EVALUADO;;;;;
+IF-11;Exportar CSV minimizado;QuoteCsvExport.kt y MainActivity.kt;Revisar campos, faltantes y privacidad;NO EVALUADO;;;;;
+IF-12;Controlar acceso a funciones locales y nube;PantallaLoginAdmin.kt y PantallaAccesoNube.kt;Probar acceso autorizado/denegado;NO EVALUADO;;;;;
+IF-13;Sincronizar/consultar cotizaciones cloud;FirebaseCloudRepository.kt y FirebaseQuoteSyncWorker.kt;Probar estado, ID y usuario autorizado;NO EVALUADO;;;;;
+IF-14;Conservar operación local cuando no hay conexión;Room y FirebaseSyncScheduler.kt;Guardar offline y verificar reintento/estado;NO EVALUADO;;;;;
+IF-15;Proteger información y secretos;AndroidManifest.xml y configuración backend/Firebase;Revisar build, logs, almacenamiento y transporte;NO EVALUADO;;;;;
+IF-16;Proforma, producción, predicción u otras funciones no acreditadas;qa/THESIS_EVIDENCE_INDEX.md y docs/PREDICTION.md;No contabilizar como implementadas hasta verificar flujo real;PENDIENTE DE DELIMITAR;;;;;Confirmar alcance en ERS

@@ -58,6 +58,7 @@ fun PantallaPanelAdmin(
     onRegistrarAjusteStock: (String, Double, String, String, String, (String?) -> Unit) -> Unit,
     onRegistrarResultado: (CotizacionEntity, QuoteStatus) -> Unit,
     onExportarCsv: (List<CotizacionEntity>) -> Unit,
+    onIrAEvaluacion: () -> Unit,
     onVolver: () -> Unit
 ) {
     var mostrarInventario by remember { mutableStateOf(false) }
@@ -123,6 +124,7 @@ fun PantallaPanelAdmin(
                 Button(onClick = { mostrarInventario = true }, modifier = Modifier.weight(1f)) { Text("Stock") }
                 OutlinedButton(onClick = { mostrarTarifas = true }, modifier = Modifier.weight(1f)) { Text("Tarifas") }
             }
+            OutlinedButton(onClick = onIrAEvaluacion, modifier = Modifier.fillMaxWidth()) { Text("Evaluación de tesis") }
         }
         item { Text("Actividad real guardada localmente", style = MaterialTheme.typography.titleMedium) }
         item {

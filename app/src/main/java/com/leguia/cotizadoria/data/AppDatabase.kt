@@ -23,9 +23,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NecesidadAbastecimientoEntity::class,
         PrediccionEntity::class,
         TariffSyncOutboxEntity::class,
-        CloudTariffStateEntity::class
+        CloudTariffStateEntity::class,
+        FunctionalTestRunEntity::class,
+        TechnicalMeasurementEntity::class,
+        TaskObservationEntity::class,
+        ThesisProcessObservationEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -39,6 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trabajoProduccionDao(): TrabajoProduccionDao
     abstract fun inventarioDao(): InventarioDao
     abstract fun prediccionDao(): PrediccionDao
+    abstract fun thesisEvaluationDao(): ThesisEvaluationDao
 
     companion object {
         @Volatile
@@ -253,6 +258,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `quality_functional_runs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `requirementId` TEXT NOT NULL, `testCaseId` TEXT NOT NULL, `outcome` TEXT NOT NULL, `evidenceRef` TEXT NOT NULL, `recordedAtMillis` INTEGER NOT NULL, `appVersion` TEXT, `gitCommit` TEXT, `source` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_functional_runs_requirementId` ON `quality_functional_runs` (`requirementId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_functional_runs_recordedAtMillis` ON `quality_functional_runs` (`recordedAtMillis`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `quality_technical_runs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `metricName` TEXT NOT NULL, `metricValue` REAL NOT NULL, `metricUnit` TEXT NOT NULL, `operation` TEXT NOT NULL, `sourceTool` TEXT NOT NULL, `scenario` TEXT NOT NULL, `measuredAtMillis` INTEGER NOT NULL, `appVersion` TEXT, `gitCommit` TEXT, `deviceModel` TEXT, `androidApi` INTEGER, `networkCondition` TEXT, `evidenceRef` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_technical_runs_metricName` ON `quality_technical_runs` (`metricName`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_technical_runs_measuredAtMillis` ON `quality_technical_runs` (`measuredAtMillis`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `quality_task_observations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionCode` TEXT NOT NULL, `participantCode` TEXT NOT NULL, `taskId` TEXT NOT NULL, `outcome` TEXT NOT NULL, `elapsedSeconds` REAL, `observedErrorCount` INTEGER, `helpRequestCount` INTEGER, `completionCriterionMet` INTEGER, `instrumentStatus` TEXT NOT NULL, `approvalReference` TEXT, `recordedAtMillis` INTEGER NOT NULL, `appVersion` TEXT, `gitCommit` TEXT, `deviceModel` TEXT, `androidApi` INTEGER, `evidenceRef` TEXT NOT NULL, `source` TEXT NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_task_observations_taskId` ON `quality_task_observations` (`taskId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_quality_task_observations_recordedAtMillis` ON `quality_task_observations` (`recordedAtMillis`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `thesis_process_observations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `requestCode` TEXT NOT NULL, `phase` TEXT NOT NULL, `serviceType` TEXT NOT NULL, `eligible` INTEGER, `startTimestampMillis` INTEGER, `endTimestampMillis` INTEGER, `e1RecordError` INTEGER, `e2SelectionInterpretationError` INTEGER, `e3CalculationError` INTEGER, `e4ParameterError` INTEGER, `e5InformationOmitted` INTEGER, `e6RequestsMixed` INTEGER, `priceDeliveredSameAttention` INTEGER, `observerCode` TEXT NOT NULL, `source` TEXT NOT NULL, `appVersion` TEXT, `gitCommit` TEXT, `evidenceRef` TEXT NOT NULL, `recordedAtMillis` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_thesis_process_observations_phase` ON `thesis_process_observations` (`phase`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_thesis_process_observations_recordedAtMillis` ON `thesis_process_observations` (`recordedAtMillis`)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -260,7 +282,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cotizador_leguia_db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

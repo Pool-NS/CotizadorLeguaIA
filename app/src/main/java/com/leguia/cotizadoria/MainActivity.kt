@@ -37,6 +37,10 @@ import com.leguia.cotizadoria.data.CotizacionEntity
 import com.leguia.cotizadoria.data.ParametroPrecioEntity
 import com.leguia.cotizadoria.data.ServicioEntity
 import com.leguia.cotizadoria.data.CotizadorRepository
+import com.leguia.cotizadoria.data.FunctionalTestRunEntity
+import com.leguia.cotizadoria.data.TechnicalMeasurementEntity
+import com.leguia.cotizadoria.data.TaskObservationEntity
+import com.leguia.cotizadoria.data.ThesisProcessObservationEntity
 import com.leguia.cotizadoria.domain.SpokenRequirementParser
 import com.leguia.cotizadoria.domain.ConfiguredPrice
 import com.leguia.cotizadoria.domain.PriceLine
@@ -49,6 +53,7 @@ import com.leguia.cotizadoria.screens.PantallaInicio
 import com.leguia.cotizadoria.screens.PantallaLoginAdmin
 import com.leguia.cotizadoria.screens.PantallaAccesoNube
 import com.leguia.cotizadoria.screens.PantallaPanelAdmin
+import com.leguia.cotizadoria.screens.PantallaEvaluacionTesis
 import com.leguia.cotizadoria.screens.PantallaResumenPrecio
 import com.leguia.cotizadoria.screens.PantallaSeleccionServicio
 import com.leguia.cotizadoria.viewmodel.CotizadorViewModel
@@ -66,6 +71,7 @@ enum class DestinoPantalla {
     INICIO,
     LOGIN_ADMIN,
     PANEL_ADMIN,
+    EVALUACION_TESIS,
     ACCESO_NUBE,
     SELECCION_SERVICIO,
     FORMULARIO_SERVICIO,
@@ -79,6 +85,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val db = AppDatabase.getDatabase(applicationContext)
+        val thesisEvaluationDao = db.thesisEvaluationDao()
         val firebaseCloud = if (BuildConfig.FIREBASE_ENABLED) {
             FirebaseCloudRepository(
                 context = applicationContext,
@@ -151,6 +158,10 @@ class MainActivity : ComponentActivity() {
             var cotizacionGenerada: CotizacionEntity? by remember { mutableStateOf(null) }
 
             val listaServicios by viewModel.listaServiciosBaseDatos.collectAsState()
+            val functionalRuns by thesisEvaluationDao.observeFunctionalRuns().collectAsState(initial = emptyList())
+            val technicalRuns by thesisEvaluationDao.observeTechnicalRuns().collectAsState(initial = emptyList())
+            val taskObservations by thesisEvaluationDao.observeTaskObservations().collectAsState(initial = emptyList())
+            val processObservations by thesisEvaluationDao.observeProcessObservations().collectAsState(initial = emptyList())
             val listaCotizaciones by viewModel.listaCotizaciones.collectAsState()
             val listaStock by viewModel.listaStock.collectAsState()
             val movimientosStock by viewModel.movimientosStock.collectAsState()
@@ -179,7 +190,9 @@ class MainActivity : ComponentActivity() {
 
             BackHandler(enabled = pantallaActual != DestinoPantalla.INICIO) {
                 pantallaActual = when (pantallaActual) {
-                    DestinoPantalla.INICIO, DestinoPantalla.LOGIN_ADMIN, DestinoPantalla.PANEL_ADMIN, DestinoPantalla.SELECCION_SERVICIO, DestinoPantalla.ACCESO_NUBE -> DestinoPantalla.INICIO
+                    DestinoPantalla.INICIO, DestinoPantalla.LOGIN_ADMIN, DestinoPantalla.SELECCION_SERVICIO, DestinoPantalla.ACCESO_NUBE -> DestinoPantalla.INICIO
+                    DestinoPantalla.PANEL_ADMIN -> DestinoPantalla.INICIO
+                    DestinoPantalla.EVALUACION_TESIS -> DestinoPantalla.PANEL_ADMIN
                     DestinoPantalla.FORMULARIO_SERVICIO -> DestinoPantalla.SELECCION_SERVICIO
                     DestinoPantalla.RESUMEN_PRECIO -> DestinoPantalla.FORMULARIO_SERVICIO
                 }
@@ -234,6 +247,20 @@ class MainActivity : ComponentActivity() {
                             PantallaLoginAdmin(
                                 onAccesoConcedido = { pantallaActual = DestinoPantalla.PANEL_ADMIN },
                                 onVolver = { pantallaActual = DestinoPantalla.INICIO }
+                            )
+                        }
+
+                        DestinoPantalla.EVALUACION_TESIS -> {
+                            PantallaEvaluacionTesis(
+                                functionalRuns = functionalRuns,
+                                technicalRuns = technicalRuns,
+                                taskObservations = taskObservations,
+                                processObservations = processObservations,
+                                onSaveFunctional = { record -> lifecycleScope.launch { runCatching { thesisEvaluationDao.insertFunctionalRun(record) }.onFailure { Toast.makeText(this@MainActivity, "No se pudo guardar la evidencia funcional.", Toast.LENGTH_LONG).show() } } },
+                                onSaveTechnical = { record -> lifecycleScope.launch { runCatching { thesisEvaluationDao.insertTechnicalRun(record) }.onFailure { Toast.makeText(this@MainActivity, "No se pudo guardar la medición técnica.", Toast.LENGTH_LONG).show() } } },
+                                onSaveTask = { record -> lifecycleScope.launch { runCatching { thesisEvaluationDao.insertTaskObservation(record) }.onFailure { Toast.makeText(this@MainActivity, "No se pudo guardar la observación de tarea.", Toast.LENGTH_LONG).show() } } },
+                                onSaveProcess = { record -> lifecycleScope.launch { runCatching { thesisEvaluationDao.insertProcessObservation(record) }.onFailure { Toast.makeText(this@MainActivity, "No se pudo guardar la observación del proceso.", Toast.LENGTH_LONG).show() } } },
+                                onVolver = { pantallaActual = DestinoPantalla.PANEL_ADMIN }
                             )
                         }
 
@@ -380,6 +407,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     exportQuotesLauncher.launch("cotizaciones_leguia.csv")
                                 },
+                                onIrAEvaluacion = { pantallaActual = DestinoPantalla.EVALUACION_TESIS },
                                 onVolver = { pantallaActual = DestinoPantalla.INICIO }
                             )
                         }
