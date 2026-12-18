@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore';
 
 const projectId = 'demo-cotizador-leguia';
 let environment;
@@ -64,6 +64,50 @@ function quoteRecord(uid, id = 'quote-001') {
     androidApiLevel: 35,
     networkTransport: 'wifi',
     source: 'android_room',
+    uploadedAt: serverTimestamp(),
+  };
+}
+
+function inventoryMaterial(uid, id = 'material-001', baseRevision = null, revision = '00000000-0000-0000-0000-000000000011') {
+  return {
+    materialId: id,
+    name: 'Lino pesado',
+    category: 'Carpas',
+    presentation: 'rollo de 50 m',
+    unit: 'm',
+    active: true,
+    revision,
+    baseRevision,
+    updatedByUid: uid,
+    updatedAt: serverTimestamp(),
+    schemaVersion: 1,
+  };
+}
+
+function inventoryStock(uid, id = 'material-001', baseRevision = null, revision = '00000000-0000-0000-0000-000000000011') {
+  return {
+    materialId: id,
+    quantity: 25,
+    unit: 'm',
+    revision,
+    baseRevision,
+    updatedByUid: uid,
+    updatedAt: serverTimestamp(),
+    schemaVersion: 1,
+  };
+}
+
+function stockMovement(uid, id = 'movement-001') {
+  return {
+    movementId: id,
+    materialId: 'a'.repeat(64),
+    type: 'INGRESO',
+    quantityChange: 5,
+    unit: 'm',
+    occurredAtMillis: 1_800_000_000_000,
+    reason: 'Compra de prueba',
+    actorUid: uid,
+    schemaVersion: 1,
     uploadedAt: serverTimestamp(),
   };
 }
@@ -143,4 +187,61 @@ test('requires compare-and-set revision for tariff updates and rejects deletes',
   await assertSucceeds(setDoc(reference, tariffRecord('manager-a', initial.revision, '00000000-0000-0000-0000-000000000002')));
   await assertFails(setDoc(reference, tariffRecord('manager-a', initial.revision, '00000000-0000-0000-0000-000000000003')));
   await assertFails(setDoc(reference, {}));
+});
+
+test('permits an active inventory manager to create, revise, archive and read stock without deleting history', async () => {
+  await activateMember('shop-a', 'manager-a', 'owner');
+  const db = environment.authenticatedContext('manager-a').firestore();
+  const materialRef = doc(db, 'organizations/shop-a/materials/material-001');
+  const stockRef = doc(db, 'organizations/shop-a/stock/material-001');
+  const firstRevision = '00000000-0000-0000-0000-000000000011';
+  const initialBatch = writeBatch(db);
+  initialBatch.set(materialRef, inventoryMaterial('manager-a'));
+  initialBatch.set(stockRef, inventoryStock('manager-a'));
+  await assertSucceeds(initialBatch.commit());
+
+  const nextRevision = '00000000-0000-0000-0000-000000000012';
+  const updateBatch = writeBatch(db);
+  updateBatch.set(materialRef, inventoryMaterial('manager-a', 'material-001', firstRevision, nextRevision));
+  updateBatch.set(stockRef, inventoryStock('manager-a', 'material-001', firstRevision, nextRevision));
+  await assertSucceeds(updateBatch.commit());
+  const archiveRevision = '00000000-0000-0000-0000-000000000013';
+  const archiveBatch = writeBatch(db);
+  archiveBatch.set(materialRef, { ...inventoryMaterial('manager-a', 'material-001', nextRevision, archiveRevision), active: false });
+  archiveBatch.set(stockRef, inventoryStock('manager-a', 'material-001', nextRevision, archiveRevision));
+  await assertSucceeds(archiveBatch.commit());
+  await assertFails(setDoc(doc(db, 'organizations/shop-a/materials/material-001'), {}));
+  await assertFails(setDoc(stockRef, {}));
+});
+
+test('restricts inventory writes to active owner/admin and enforces the confirmed material catalog', async () => {
+  await activateMember('shop-a', 'operator-a', 'operator');
+  const operatorDb = environment.authenticatedContext('operator-a').firestore();
+  await assertFails(setDoc(doc(operatorDb, 'organizations/shop-a/materials/material-001'), inventoryMaterial('operator-a')));
+  await assertFails(setDoc(doc(operatorDb, 'organizations/shop-a/stock/material-001'), inventoryStock('operator-a')));
+
+  await activateMember('shop-a', 'manager-a', 'admin');
+  const managerDb = environment.authenticatedContext('manager-a').firestore();
+  await assertFails(setDoc(doc(managerDb, 'organizations/shop-a/materials/material-bad'), {
+    ...inventoryMaterial('manager-a', 'material-bad'), name: 'PVC', category: 'Carpas',
+  }));
+  const materialRef = doc(managerDb, 'organizations/shop-a/materials/material-awning');
+  const stockRef = doc(managerDb, 'organizations/shop-a/stock/material-awning');
+  const pvcBatch = writeBatch(managerDb);
+  pvcBatch.set(materialRef, { ...inventoryMaterial('manager-a', 'material-awning'), name: 'PVC', category: 'Toldos' });
+  pvcBatch.set(stockRef, inventoryStock('manager-a', 'material-awning'));
+  await assertSucceeds(pvcBatch.commit());
+});
+
+test('stores stock movements as append-only records for authorized managers', async () => {
+  await activateMember('shop-a', 'manager-a', 'admin');
+  const managerDb = environment.authenticatedContext('manager-a').firestore();
+  const ref = doc(managerDb, 'organizations/shop-a/stockMovements/movement-001');
+  await assertSucceeds(setDoc(ref, stockMovement('manager-a')));
+  await assertFails(setDoc(ref, stockMovement('manager-a')));
+  await assertFails(setDoc(doc(managerDb, 'organizations/shop-a/stockMovements/movement-002'), stockMovement('operator-a', 'movement-002')));
+
+  await activateMember('shop-a', 'operator-a', 'operator');
+  const operatorDb = environment.authenticatedContext('operator-a').firestore();
+  await assertFails(setDoc(doc(operatorDb, 'organizations/shop-a/stockMovements/movement-003'), stockMovement('operator-a', 'movement-003')));
 });

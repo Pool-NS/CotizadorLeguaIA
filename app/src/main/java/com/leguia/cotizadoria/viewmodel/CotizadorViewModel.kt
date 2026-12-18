@@ -72,6 +72,9 @@ class CotizadorViewModel(
     val listaStock = repository.obtenerStockConMaterial()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val listaStockArchivado = repository.obtenerStockArchivado()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val movimientosStock = repository.obtenerMovimientosStock()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -111,6 +114,27 @@ class CotizadorViewModel(
             runCatching { repository.registrarAjusteStock(nombre, cambio, unidad, tipoMovimiento, motivo, operador) }
                 .onSuccess { onResult(null) }
                 .onFailure { onResult(it.message ?: "No se pudo registrar el movimiento.") }
+        }
+    }
+
+    fun editarMaterialStock(materialId: Int, nombre: String, categoria: String, presentacion: String?, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { repository.editarMaterialStock(materialId, nombre, categoria, presentacion) }
+            onResult(result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun archivarMaterialStock(materialId: Int, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { repository.archivarMaterialStock(materialId) }
+            onResult(result.exceptionOrNull()?.message)
+        }
+    }
+
+    fun restaurarMaterialStock(materialId: Int, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val result = runCatching { repository.restaurarMaterialStock(materialId) }
+            onResult(result.exceptionOrNull()?.message)
         }
     }
 

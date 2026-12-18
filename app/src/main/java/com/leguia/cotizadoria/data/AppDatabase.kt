@@ -24,12 +24,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PrediccionEntity::class,
         TariffSyncOutboxEntity::class,
         CloudTariffStateEntity::class,
+        InventoryCloudStateEntity::class,
         FunctionalTestRunEntity::class,
         TechnicalMeasurementEntity::class,
         TaskObservationEntity::class,
         ThesisProcessObservationEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -275,6 +276,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `material` ADD COLUMN `cloudId` TEXT")
+                db.execSQL("ALTER TABLE `material` ADD COLUMN `activo` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `movimiento_stock` ADD COLUMN `cloudEventId` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `movimiento_stock` ADD COLUMN `cloudSynced` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `inventory_cloud_state` (`cloudId` TEXT NOT NULL, `revision` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `updatedByUid` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`cloudId`))")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -282,7 +293,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cotizador_leguia_db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

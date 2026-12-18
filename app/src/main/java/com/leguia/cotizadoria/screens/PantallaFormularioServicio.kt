@@ -227,7 +227,7 @@ fun PantallaFormularioServicio(
 private fun materialOptions(serviceName: String, isCarpas: Boolean): List<String> = when {
     isCarpas -> listOf("Lino económico", "Lino liviano", "Lino pesado")
     serviceName.equals("Toldos", ignoreCase = true) ->
-        listOf("Tarflex 200 gramos", "Tarflex 300 gramos", "Lona orillo azul", "Lona orillo rojo")
+        listOf("Tarflex 200 gramos", "Tarflex 300 gramos", "Lona orillo azul", "Lona orillo rojo", "PVC")
     else -> emptyList()
 }
 
@@ -347,23 +347,13 @@ private fun MaterialFields(
 
 @Composable
 private fun MaterialOptions(options: List<String>, value: String, onValueChange: (String) -> Unit) {
-    Text("Selecciona una opción o indica otra. El precio requiere una tarifa aprobada para el material exacto.", style = MaterialTheme.typography.bodySmall)
+    Text("Selecciona el material. La cotización requiere una tarifa aprobada para esa opción exacta.", style = MaterialTheme.typography.bodySmall)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options) { option ->
             FilterChip(selected = value == option, onClick = { onValueChange(option) }, label = { Text(option) })
         }
-        item { FilterChip(selected = value.isBlank(), onClick = { onValueChange("") }, label = { Text("Otro") }) }
     }
-    if (value.isBlank()) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = { Text("Escribe el material") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-    }
-    Text("Las carpas se cotizan con lino económico, liviano o pesado. Los toldos usan Tarflex o lona según la opción elegida.", style = MaterialTheme.typography.bodySmall)
+    Text("Carpas: lino económico, liviano o pesado. Toldos: Tarflex, lona orillo o PVC.", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

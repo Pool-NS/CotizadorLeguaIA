@@ -55,3 +55,45 @@ object TariffDocumentId {
 
     fun localKey(organizationId: String, tariffId: String): String = "$organizationId:$tariffId"
 }
+
+/** Last agreed stock snapshot. Fingerprints let sync distinguish remote-only from local-only edits. */
+@Entity(tableName = "inventory_cloud_state")
+data class InventoryCloudStateEntity(
+    @PrimaryKey val cloudId: String,
+    val revision: String,
+    val fingerprint: String,
+    val updatedByUid: String,
+    val updatedAtMillis: Long
+)
+
+data class InventorySyncRow(
+    val materialId: Int,
+    val cloudId: String?,
+    val name: String,
+    val category: String?,
+    val presentation: String?,
+    val quantity: Double?,
+    val unit: String?,
+    val active: Boolean
+)
+
+data class StockMovementSyncRow(
+    val id: Int,
+    val cloudEventId: String,
+    val materialCloudId: String,
+    val type: String,
+    val quantityChange: Double,
+    val unit: String,
+    val occurredAtMillis: Long,
+    val reason: String?,
+    val cloudSynced: Boolean
+)
+
+object InventoryDocumentId {
+    fun forMaterial(category: String?, name: String, presentation: String?, unit: String): String {
+        val source = listOf(category.orEmpty(), name.trim(), presentation.orEmpty().trim(), unit.trim())
+            .joinToString("\n") { it.lowercase(java.util.Locale.ROOT) }
+        val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
+}

@@ -35,24 +35,26 @@ import androidx.compose.ui.unit.dp
 import com.leguia.cotizadoria.components.EncabezadoPantalla
 import com.leguia.cotizadoria.data.StockMaterialRow
 import com.leguia.cotizadoria.data.StockMovementRow
+import com.leguia.cotizadoria.domain.MaterialCatalog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val materialSuggestions = listOf(
-    "Tarflex 200 gramos", "Tarflex 300 gramos", "Lona orillo azul", "Lona orillo rojo",
-    "Lino económico", "Lino liviano", "Lino pesado"
-)
 private val frequentUnits = listOf("m", "m²", "kg", "rollo", "unidad")
 private val categories = listOf("Carpas", "Toldos", "Tapizado de moto", "Otro")
 
 @Composable
 fun PantallaInventario(
     stock: List<StockMaterialRow>,
+    archivedStock: List<StockMaterialRow>,
     movimientos: List<StockMovementRow>,
     onRegistrarIngreso: (String, String, Double, String, String?, String, (String?) -> Unit) -> Unit,
     onRegistrarAjuste: (String, Double, String, String, String, (String?) -> Unit) -> Unit,
+    cloudStatus: String?, cloudBusy: Boolean, cloudSignedIn: Boolean, onSyncCloud: () -> Unit,
+    onEditarMaterial: (Int, String, String, String?, (String?) -> Unit) -> Unit,
+    onArchivarMaterial: (Int, (String?) -> Unit) -> Unit,
+    onRestaurarMaterial: (Int, (String?) -> Unit) -> Unit,
     onVolver: () -> Unit
 ) {
     var name by remember { mutableStateOf("") }
@@ -74,6 +76,9 @@ fun PantallaInventario(
     var movementType by remember { mutableStateOf("SALIDA") }
     var movementAmount by remember { mutableStateOf("") }
     var movementReason by remember { mutableStateOf("") }
+    var editingMaterial by remember { mutableStateOf<StockMaterialRow?>(null) }
+    var archivingMaterial by remember { mutableStateOf<StockMaterialRow?>(null) }
+    var restoringMaterial by remember { mutableStateOf<StockMaterialRow?>(null) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
@@ -82,7 +87,18 @@ fun PantallaInventario(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item { EncabezadoPantalla("Materiales y stock", onVolver, subtitulo = "Inventario de este dispositivo") }
+        item { EncabezadoPantalla("Materiales y stock", onVolver, subtitulo = "Catálogo, existencias y movimientos") }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Sincronización", style = MaterialTheme.typography.titleMedium)
+                    Text(cloudStatus ?: if (cloudSignedIn) "El inventario local está listo para comparar con Firestore." else "Los cambios se guardan en este teléfono. Inicia sesión en Firebase para consultar o sincronizar la nube.", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onSyncCloud, enabled = !cloudBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (cloudBusy) "Sincronizando…" else if (cloudSignedIn) "Sincronizar inventario" else "Iniciar sesión y sincronizar")
+                    }
+                }
+            }
+        }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -99,7 +115,7 @@ fun PantallaInventario(
                         Text("Materiales con saldo", style = MaterialTheme.typography.bodySmall)
                         Text(stock.size.toString(), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text("Los datos se guardan\nen este teléfono", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Copia local disponible\ncon o sin conexión", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -116,23 +132,27 @@ fun PantallaInventario(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (replenishmentMode) "Reponer material" else "Nuevo ingreso", style = MaterialTheme.typography.titleLarge)
                         Text("La cantidad se sumará al saldo actual. Registra el ingreso real y su presentación.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it.take(60); error = null },
-                            label = { Text("Nombre exacto del material") },
-                            placeholder = { Text("Ej.: Tarflex 200 gramos") },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true
-                        )
-                        Text("Sugerencias de nombre", style = MaterialTheme.typography.labelLarge)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(materialSuggestions) { suggestion ->
-                                FilterChip(selected = name == suggestion, onClick = { name = suggestion; error = null }, label = { Text(suggestion) })
-                            }
-                        }
                         Text("Categoría", style = MaterialTheme.typography.labelLarge)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(categories) { option ->
-                                FilterChip(selected = category == option, onClick = { category = option }, label = { Text(option) })
+                                FilterChip(selected = category == option, onClick = { category = option; name = ""; error = null }, label = { Text(option) })
+                            }
+                        }
+                        val allowedMaterials = MaterialCatalog.options(category)
+                        if (allowedMaterials.isEmpty()) {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { name = it.take(60); error = null },
+                                label = { Text("Nombre exacto del material") },
+                                placeholder = { Text("Ej.: espuma, forro, otro material") },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true
+                            )
+                        } else {
+                            Text("Material de $category", style = MaterialTheme.typography.labelLarge)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(allowedMaterials) { option ->
+                                    FilterChip(selected = name == option, onClick = { name = option; error = null }, label = { Text(option) })
+                                }
                             }
                         }
                         OutlinedTextField(
@@ -181,6 +201,7 @@ fun PantallaInventario(
                             val selectedUnit = if (unit == "otra") customUnit.trim() else unit.trim()
                             when {
                                 name.isBlank() -> error = "Escribe o elige el nombre del material."
+                                !MaterialCatalog.accepts(category, name) -> error = "Elige un material permitido para la categoría seleccionada."
                                 entryReason.isBlank() -> error = "Indica el motivo o referencia del ingreso."
                                 selectedUnit.isBlank() -> error = "Elige una unidad o escribe una unidad válida."
                                 parsedQuantity == null || !parsedQuantity.isFinite() || parsedQuantity <= 0.0 -> error = "La cantidad debe ser un número mayor que cero."
@@ -257,6 +278,25 @@ fun PantallaInventario(
                     error = null
                 }, modifier = Modifier.weight(1f)) { Text("Salida / ajuste") }
                 }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { editingMaterial = item }, modifier = Modifier.weight(1f)) { Text("Editar ficha") }
+                    TextButton(onClick = { archivingMaterial = item }, modifier = Modifier.weight(1f)) { Text("Archivar") }
+                }
+            }
+        }
+        if (archivedStock.isNotEmpty()) item {
+            Text("Materiales archivados", style = MaterialTheme.typography.titleLarge)
+            Text("Se conservan junto con su historial. Puedes restaurarlos cuando vuelvan a usarse.", style = MaterialTheme.typography.bodySmall)
+        }
+        items(archivedStock, key = { "archived-${it.materialId}" }) { item ->
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.nombreMaterial, style = MaterialTheme.typography.titleMedium)
+                        Text("Archivado · saldo conservado: ${item.cantidadDisponible} ${item.unidad}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    OutlinedButton(onClick = { restoringMaterial = item }) { Text("Restaurar") }
+                }
             }
         }
         if (selectedMaterial != null) item {
@@ -324,7 +364,7 @@ fun PantallaInventario(
                     confirmEntry = false
                     onRegistrarIngreso(name.trim(), category, parsedQuantity, selectedUnit, measure.trim().takeIf(String::isNotBlank), entryReason.trim()) { result ->
                         if (result == null) {
-                            notice = "Ingreso guardado. El saldo ya aparece en la lista."
+                            notice = "Guardado en este teléfono. Pulsa “Sincronizar inventario” para publicar el cambio en Firestore."
                             replenishmentMode = false
                             name = ""; category = ""; quantity = ""; measure = ""; entryReason = ""; unit = ""; customUnit = ""; error = null
                         } else error = result
@@ -346,7 +386,7 @@ fun PantallaInventario(
                     confirmMovement = false
                     onRegistrarAjuste(selected.nombreMaterial, amount, selected.unidad, movementType, movementReason.trim()) { result ->
                         if (result == null) {
-                            notice = "Movimiento registrado y saldo actualizado."
+                            notice = "Movimiento guardado localmente. Sincroniza inventario para publicarlo en Firestore."
                             selectedMaterial = null
                             movementAmount = ""
                             movementReason = ""
@@ -358,4 +398,107 @@ fun PantallaInventario(
             dismissButton = { TextButton(onClick = { confirmMovement = false }) { Text("Revisar") } }
         )
     }
+    editingMaterial?.let { item ->
+        EditInventoryMaterialDialog(
+            item = item,
+            onDismiss = { editingMaterial = null },
+            onSave = { nameValue, categoryValue, presentationValue, complete ->
+                onEditarMaterial(item.materialId, nameValue, categoryValue, presentationValue) { result ->
+                    if (result == null) {
+                        notice = "Ficha actualizada localmente. Sincroniza inventario para publicar el cambio en Firestore."
+                        editingMaterial = null
+                        error = null
+                    } else error = result
+                    complete(result)
+                }
+            }
+        )
+    }
+    archivingMaterial?.let { item ->
+        AlertDialog(
+            onDismissRequest = { archivingMaterial = null },
+            title = { Text("Archivar material") },
+            text = { Text("${item.nombreMaterial} dejará de aparecer como stock activo. Se conservarán sus cotizaciones y movimientos históricos; no se borrará definitivamente.") },
+            confirmButton = { TextButton(onClick = {
+                onArchivarMaterial(item.materialId) { result ->
+                    if (result == null) {
+                        notice = "Material archivado localmente; se conservó el historial. Sincroniza inventario para actualizar Firestore."
+                        archivingMaterial = null
+                        error = null
+                    } else {
+                        error = result
+                        archivingMaterial = null
+                    }
+                }
+            }) { Text("Archivar") } },
+            dismissButton = { TextButton(onClick = { archivingMaterial = null }) { Text("Cancelar") } }
+        )
+    }
+    restoringMaterial?.let { item ->
+        AlertDialog(
+            onDismissRequest = { restoringMaterial = null },
+            title = { Text("Restaurar material") },
+            text = { Text("${item.nombreMaterial} volverá al inventario activo con el saldo conservado. Sincroniza después para actualizar Firestore.") },
+            confirmButton = { TextButton(onClick = {
+                onRestaurarMaterial(item.materialId) { result ->
+                    if (result == null) {
+                        notice = "Material restaurado localmente. Sincroniza inventario para actualizar Firestore."
+                        restoringMaterial = null
+                        error = null
+                    } else {
+                        error = result
+                        restoringMaterial = null
+                    }
+                }
+            }) { Text("Restaurar") } },
+            dismissButton = { TextButton(onClick = { restoringMaterial = null }) { Text("Cancelar") } }
+        )
+    }
+}
+
+@Composable
+private fun EditInventoryMaterialDialog(
+    item: StockMaterialRow,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?, (String?) -> Unit) -> Unit
+) {
+    var name by remember(item.materialId) { mutableStateOf(item.nombreMaterial) }
+    var category by remember(item.materialId) { mutableStateOf(item.categoria.orEmpty()) }
+    var presentation by remember(item.materialId) { mutableStateOf(item.medidaPresentacion.orEmpty()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Editar material") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("El saldo se cambia con Salida / ajuste para registrar el movimiento.", style = MaterialTheme.typography.bodySmall)
+                Text("Categoría", style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(categories) { option ->
+                        FilterChip(category == option, {
+                            if (category != option && MaterialCatalog.options(option).isNotEmpty()) name = ""
+                            category = option
+                            error = null
+                        }, label = { Text(option) })
+                    }
+                }
+                val allowed = MaterialCatalog.options(category)
+                if (allowed.isEmpty()) OutlinedTextField(
+                    name, { name = it.take(60); error = null }, label = { Text("Material") }, singleLine = true
+                ) else LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(allowed) { option -> FilterChip(name == option, { name = option; error = null }, label = { Text(option) }) }
+                }
+                OutlinedTextField(presentation, { presentation = it.take(60) }, label = { Text("Presentación / medida") }, singleLine = true)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            when {
+                name.isBlank() || category.isBlank() -> error = "Completa el nombre y la categoría."
+                !MaterialCatalog.accepts(category, name) -> error = "El material seleccionado no corresponde a la categoría."
+                else -> onSave(name, category, presentation.trim().takeIf(String::isNotBlank)) { result -> error = result }
+            }
+        }) { Text("Guardar cambios") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }

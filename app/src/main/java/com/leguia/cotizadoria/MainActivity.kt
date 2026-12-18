@@ -60,6 +60,7 @@ import com.leguia.cotizadoria.viewmodel.CotizadorViewModel
 import com.leguia.cotizadoria.firebase.CloudQuoteSummary
 import com.leguia.cotizadoria.firebase.FirebaseCloudRepository
 import com.leguia.cotizadoria.firebase.FirebaseTariffRepository
+import com.leguia.cotizadoria.firebase.FirebaseInventoryRepository
 import com.leguia.cotizadoria.firebase.FirebaseTraceRecorder
 import com.leguia.cotizadoria.firebase.NoOpTraceRecorder
 import com.leguia.cotizadoria.firebase.FirebaseSyncScheduler
@@ -104,6 +105,14 @@ class MainActivity : ComponentActivity() {
                 organizationId = BuildConfig.FIREBASE_ORGANIZATION_ID
             )
         } else null
+        val firebaseInventory = if (BuildConfig.FIREBASE_ENABLED) {
+            FirebaseInventoryRepository(
+                auth = FirebaseAuth.getInstance(),
+                firestore = FirebaseFirestore.getInstance(),
+                inventoryDao = db.inventarioDao(),
+                organizationId = BuildConfig.FIREBASE_ORGANIZATION_ID
+            )
+        } else null
         val repository = CotizadorRepository(
             servicioDao = db.servicioDao(),
             cotizacionDao = db.cotizacionDao(),
@@ -142,6 +151,8 @@ class MainActivity : ComponentActivity() {
             var remoteQuotes by remember { mutableStateOf<List<CloudQuoteSummary>?>(null) }
             var tariffCloudStatus by remember { mutableStateOf<String?>(null) }
             var tariffCloudBusy by remember { mutableStateOf(false) }
+            var inventoryCloudStatus by remember { mutableStateOf<String?>(null) }
+            var inventoryCloudBusy by remember { mutableStateOf(false) }
             var returnToTariffsAfterCloudLogin by remember { mutableStateOf(false) }
 
             LaunchedEffect(firebaseCloud) {
@@ -164,6 +175,7 @@ class MainActivity : ComponentActivity() {
             val processObservations by thesisEvaluationDao.observeProcessObservations().collectAsState(initial = emptyList())
             val listaCotizaciones by viewModel.listaCotizaciones.collectAsState()
             val listaStock by viewModel.listaStock.collectAsState()
+            val listaStockArchivado by viewModel.listaStockArchivado.collectAsState()
             val movimientosStock by viewModel.movimientosStock.collectAsState()
             val tarifasActivas by viewModel.tarifasActivas.collectAsState()
             val historialTarifas by viewModel.historialTarifas.collectAsState()
@@ -352,6 +364,7 @@ class MainActivity : ComponentActivity() {
                             PantallaPanelAdmin(
                                 listaCotizaciones = listaCotizaciones,
                                 listaStock = listaStock,
+                                listaStockArchivado = listaStockArchivado,
                                 servicios = listaServicios,
                                 tarifas = historialTarifas,
                                 movimientosStock = movimientosStock,
@@ -390,11 +403,46 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 },
+                                inventoryCloudStatus = inventoryCloudStatus,
+                                inventoryCloudBusy = inventoryCloudBusy,
+                                inventoryCloudSignedIn = firebaseCloud?.currentUserId != null,
+                                onSincronizarInventario = {
+                                    val cloud = firebaseInventory
+                                    if (cloud == null) {
+                                        inventoryCloudStatus = "Firebase no está configurado en esta compilación. El inventario se conserva localmente."
+                                    } else if (firebaseCloud?.currentUserId == null) {
+                                        returnToTariffsAfterCloudLogin = true
+                                        pantallaActual = DestinoPantalla.ACCESO_NUBE
+                                    } else {
+                                        inventoryCloudBusy = true
+                                        inventoryCloudStatus = null
+                                        lifecycleScope.launch {
+                                            val result = runCatching { cloud.synchronize() }
+                                            inventoryCloudStatus = result.fold(
+                                                onSuccess = { summary ->
+                                                    val permission = if (summary.writeAuthorized) "" else " Tu cuenta solo puede consultar; owner/admin debe iniciar la sincronización de cambios."
+                                                    "Firestore: ${summary.downloaded} descargados, ${summary.uploaded} actualizados, ${summary.movementsUploaded} movimientos, ${summary.conflicts} conflictos y ${summary.pending} pendientes.$permission"
+                                                },
+                                                onFailure = { "No se completó la sincronización. Room conserva el stock local; verifica sesión, conexión y permisos." }
+                                            )
+                                            inventoryCloudBusy = false
+                                        }
+                                    }
+                                },
                                 onRegistrarIngreso = { nombre, tipo, cantidad, unidad, medida, motivo, resultado ->
                                     viewModel.registrarIngresoMaterial(nombre, tipo, cantidad, unidad, medida, motivo, operadorActual, resultado)
                                 },
                                 onRegistrarAjusteStock = { nombre, cambio, unidad, tipo, motivo, resultado ->
                                     viewModel.registrarAjusteStock(nombre, cambio, unidad, tipo, motivo, operadorActual, resultado)
+                                },
+                                onEditarMaterialStock = { materialId, nombre, categoria, presentation, resultado ->
+                                    viewModel.editarMaterialStock(materialId, nombre, categoria, presentation, resultado)
+                                },
+                                onArchivarMaterialStock = { materialId, resultado ->
+                                    viewModel.archivarMaterialStock(materialId, resultado)
+                                },
+                                onRestaurarMaterialStock = { materialId, resultado ->
+                                    viewModel.restaurarMaterialStock(materialId, resultado)
                                 },
                                 onRegistrarResultado = { cotizacion, resultado ->
                                     viewModel.registrarResultadoComercial(cotizacion, operadorActual, resultado)

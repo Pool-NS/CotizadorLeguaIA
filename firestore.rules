@@ -87,6 +87,91 @@ service cloud.firestore {
         && data.uploadedAt == request.time;
     }
 
+    function allowedInventoryMaterial(category, name) {
+      return (category == 'Carpas' && name in ['Lino económico', 'Lino liviano', 'Lino pesado'])
+        || (category == 'Toldos' && name in ['Tarflex 200 gramos', 'Tarflex 300 gramos', 'Lona orillo azul', 'Lona orillo rojo', 'PVC'])
+        || category in ['Tapizado de moto', 'Otro'];
+    }
+
+    function validInventoryMaterial(orgId, materialId) {
+      let data = request.resource.data;
+      let stockPath = /databases/$(database)/documents/organizations/$(orgId)/stock/$(materialId);
+      return data.keys().hasAll([
+          'materialId', 'name', 'category', 'presentation', 'unit', 'active', 'revision',
+          'baseRevision', 'updatedByUid', 'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'materialId', 'name', 'category', 'presentation', 'unit', 'active', 'revision',
+          'baseRevision', 'updatedByUid', 'updatedAt', 'schemaVersion'
+        ])
+        && data.materialId == materialId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.category is string && data.category in ['Carpas', 'Toldos', 'Tapizado de moto', 'Otro']
+        && allowedInventoryMaterial(data.category, data.name)
+        && (data.presentation == null || (data.presentation is string && data.presentation.size() <= 60))
+        && data.unit is string && data.unit.size() > 0 && data.unit.size() <= 20
+        && data.active is bool
+        && data.revision is string && data.revision.size() == 36
+        && (data.baseRevision == null || (data.baseRevision is string && data.baseRevision.size() == 36))
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.schemaVersion == 1
+        && existsAfter(stockPath)
+        && getAfter(stockPath).data.materialId == materialId
+        && getAfter(stockPath).data.revision == data.revision
+        && getAfter(stockPath).data.unit == data.unit
+        && getAfter(stockPath).data.updatedByUid == data.updatedByUid;
+    }
+
+    function validInventoryStock(orgId, materialId) {
+      let data = request.resource.data;
+      let materialPath = /databases/$(database)/documents/organizations/$(orgId)/materials/$(materialId);
+      return data.keys().hasAll([
+          'materialId', 'quantity', 'unit', 'revision', 'baseRevision',
+          'updatedByUid', 'updatedAt', 'schemaVersion'
+        ])
+        && data.keys().hasOnly([
+          'materialId', 'quantity', 'unit', 'revision', 'baseRevision',
+          'updatedByUid', 'updatedAt', 'schemaVersion'
+        ])
+        && data.materialId == materialId
+        && data.quantity is number && data.quantity >= 0 && data.quantity <= 1000000000
+        && data.unit is string && data.unit.size() > 0 && data.unit.size() <= 20
+        && data.revision is string && data.revision.size() == 36
+        && (data.baseRevision == null || (data.baseRevision is string && data.baseRevision.size() == 36))
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt == request.time
+        && data.schemaVersion == 1
+        && existsAfter(materialPath)
+        && getAfter(materialPath).data.materialId == materialId
+        && getAfter(materialPath).data.revision == data.revision
+        && getAfter(materialPath).data.unit == data.unit
+        && getAfter(materialPath).data.updatedByUid == data.updatedByUid;
+    }
+
+    function validStockMovement(movementId) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'movementId', 'materialId', 'type', 'quantityChange', 'unit',
+          'occurredAtMillis', 'reason', 'actorUid', 'schemaVersion', 'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'movementId', 'materialId', 'type', 'quantityChange', 'unit',
+          'occurredAtMillis', 'reason', 'actorUid', 'schemaVersion', 'uploadedAt'
+        ])
+        && data.movementId == movementId
+        && data.materialId is string && data.materialId.size() == 64
+        && data.type in ['INGRESO', 'SALIDA', 'AJUSTE']
+        && data.quantityChange is number && data.quantityChange != 0
+        && ((data.type == 'INGRESO' && data.quantityChange > 0) || (data.type == 'SALIDA' && data.quantityChange < 0) || data.type == 'AJUSTE')
+        && data.unit is string && data.unit.size() > 0 && data.unit.size() <= 20
+        && data.occurredAtMillis is int && data.occurredAtMillis > 0
+        && data.reason is string && data.reason.size() <= 160
+        && data.actorUid == request.auth.uid
+        && data.schemaVersion == 1
+        && data.uploadedAt == request.time;
+    }
+
     match /organizations/{orgId}/members/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
@@ -111,6 +196,34 @@ service cloud.firestore {
         && validTariffShape(orgId, tariffId)
         && request.resource.data.baseRevision == resource.data.revision;
       allow delete: if false;
+    }
+
+    match /organizations/{orgId}/materials/{materialId} {
+      allow get, list: if activeMember(orgId);
+      allow create: if tariffManager(orgId)
+        && validInventoryMaterial(orgId, materialId)
+        && request.resource.data.baseRevision == null;
+      allow update: if tariffManager(orgId)
+        && validInventoryMaterial(orgId, materialId)
+        && request.resource.data.baseRevision == resource.data.revision;
+      allow delete: if false;
+    }
+
+    match /organizations/{orgId}/stock/{materialId} {
+      allow get, list: if activeMember(orgId);
+      allow create: if tariffManager(orgId)
+        && validInventoryStock(orgId, materialId)
+        && request.resource.data.baseRevision == null;
+      allow update: if tariffManager(orgId)
+        && validInventoryStock(orgId, materialId)
+        && request.resource.data.baseRevision == resource.data.revision;
+      allow delete: if false;
+    }
+
+    match /organizations/{orgId}/stockMovements/{movementId} {
+      allow get, list: if activeMember(orgId);
+      allow create: if tariffManager(orgId) && validStockMovement(movementId);
+      allow update, delete: if false;
     }
 
     match /{document=**} {

@@ -60,8 +60,8 @@ android {
         applicationId = "com.leguia.cotizadoria"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.5.1"
+        versionCode = 10
+        versionName = "1.5.2"
         buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
         buildConfigField(
             "String",

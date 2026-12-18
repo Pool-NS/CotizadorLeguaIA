@@ -57,11 +57,16 @@ class CotizadorRepository(
     }
     fun obtenerStock() = inventarioDao.stock()
     fun obtenerStockConMaterial() = inventarioDao.stockConMaterial()
+    fun obtenerStockArchivado() = inventarioDao.stockArchivado()
     fun obtenerMovimientosStock() = inventarioDao.movimientosRecientes()
     suspend fun registrarIngresoMaterial(nombre: String, tipo: String, cantidad: Double, unidad: String, medidaPresentacion: String?, motivo: String, responsable: String) =
         inventarioDao.registrarIngreso(nombre, tipo, cantidad, unidad, medidaPresentacion, motivo, responsable)
     suspend fun registrarAjusteStock(nombre: String, cambio: Double, unidad: String, tipoMovimiento: String, motivo: String, responsable: String) =
         inventarioDao.registrarAjuste(nombre, cambio, unidad, tipoMovimiento, motivo, responsable)
+    suspend fun editarMaterialStock(materialId: Int, nombre: String, categoria: String, presentacion: String?) =
+        inventarioDao.editMaterial(materialId, nombre, categoria, presentacion)
+    suspend fun archivarMaterialStock(materialId: Int) = inventarioDao.archiveMaterial(materialId)
+    suspend fun restaurarMaterialStock(materialId: Int) = inventarioDao.restoreMaterial(materialId)
     suspend fun guardarStock(entity: StockEntity) = inventarioDao.guardarStock(entity)
     suspend fun registrarMovimientoStock(entity: MovimientoStockEntity) = inventarioDao.registrarMovimiento(entity)
     suspend fun registrarNecesidadAbastecimiento(entity: NecesidadAbastecimientoEntity) = inventarioDao.registrarNecesidad(entity)

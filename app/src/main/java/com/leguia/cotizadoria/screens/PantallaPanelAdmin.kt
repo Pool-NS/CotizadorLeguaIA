@@ -46,6 +46,7 @@ import java.util.Locale
 fun PantallaPanelAdmin(
     listaCotizaciones: List<CotizacionEntity>,
     listaStock: List<StockMaterialRow>,
+    listaStockArchivado: List<StockMaterialRow>,
     servicios: List<ServicioEntity>,
     tarifas: List<ParametroPrecioEntity>,
     movimientosStock: List<StockMovementRow>,
@@ -54,8 +55,15 @@ fun PantallaPanelAdmin(
     tariffCloudBusy: Boolean,
     tariffCloudSignedIn: Boolean,
     onSincronizarTarifas: () -> Unit,
+    inventoryCloudStatus: String?,
+    inventoryCloudBusy: Boolean,
+    inventoryCloudSignedIn: Boolean,
+    onSincronizarInventario: () -> Unit,
     onRegistrarIngreso: (String, String, Double, String, String?, String, (String?) -> Unit) -> Unit,
     onRegistrarAjusteStock: (String, Double, String, String, String, (String?) -> Unit) -> Unit,
+    onEditarMaterialStock: (Int, String, String, String?, (String?) -> Unit) -> Unit,
+    onArchivarMaterialStock: (Int, (String?) -> Unit) -> Unit,
+    onRestaurarMaterialStock: (Int, (String?) -> Unit) -> Unit,
     onRegistrarResultado: (CotizacionEntity, QuoteStatus) -> Unit,
     onExportarCsv: (List<CotizacionEntity>) -> Unit,
     onIrAEvaluacion: () -> Unit,
@@ -84,9 +92,17 @@ fun PantallaPanelAdmin(
     if (mostrarInventario) {
         PantallaInventario(
             stock = listaStock,
+            archivedStock = listaStockArchivado,
             movimientos = movimientosStock,
             onRegistrarIngreso = onRegistrarIngreso,
             onRegistrarAjuste = onRegistrarAjusteStock,
+            cloudStatus = inventoryCloudStatus,
+            cloudBusy = inventoryCloudBusy,
+            cloudSignedIn = inventoryCloudSignedIn,
+            onSyncCloud = onSincronizarInventario,
+            onEditarMaterial = onEditarMaterialStock,
+            onArchivarMaterial = onArchivarMaterialStock,
+            onRestaurarMaterial = onRestaurarMaterialStock,
             onVolver = { mostrarInventario = false }
         )
         return

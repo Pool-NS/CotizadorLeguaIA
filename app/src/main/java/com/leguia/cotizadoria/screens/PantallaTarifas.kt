@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.leguia.cotizadoria.data.ParametroPrecioEntity
 import com.leguia.cotizadoria.data.ServicioEntity
+import com.leguia.cotizadoria.domain.MaterialCatalog
 import com.leguia.cotizadoria.components.EncabezadoPantalla
 
 @Composable
@@ -55,6 +56,7 @@ fun PantallaTarifas(
     var serviceFilter by remember { mutableStateOf("Todos") }
     var sizeFilter by remember { mutableStateOf("Todos") }
     var editorServiceId by remember { mutableStateOf<Int?>(null) }
+    var editingRateServiceId by remember { mutableStateOf<Int?>(null) }
     val historyVisibility = remember { mutableStateMapOf<Int, Boolean>() }
     var pendingRate by remember { mutableStateOf<PendingRate?>(null) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -108,8 +110,29 @@ fun PantallaTarifas(
                     rates = serviceRates,
                     historyVisible = historyVisibility[servicio.id] == true,
                     onToggleHistory = { historyVisibility[servicio.id] = historyVisibility[servicio.id] != true },
+                    onEditRate = { rate ->
+                        val values = rate.concepto.removePrefix("MEDIDA:").split(':', limit = 3)
+                        if (values.size == 3) {
+                            val dimensions = values[2].replace('×', 'x').split('x', limit = 2)
+                            if (dimensions.size == 2) {
+                                lengths[servicio.id] = dimensions[0]
+                                widths[servicio.id] = dimensions[1]
+                                variants[servicio.id] = values[0]
+                                materials[servicio.id] = values[1]
+                                prices[servicio.id] = rate.precioUnitario.toString()
+                                editingRateServiceId = servicio.id
+                                editorServiceId = servicio.id
+                            }
+                        }
+                    },
                     editorVisible = editorServiceId == servicio.id,
-                    onToggleEditor = { editorServiceId = if (editorServiceId == servicio.id) null else servicio.id },
+                    onToggleEditor = {
+                        editorServiceId = if (editorServiceId == servicio.id) null else servicio.id
+                        if (editorServiceId != servicio.id) {
+                            lengths.remove(servicio.id); widths.remove(servicio.id); materials.remove(servicio.id); prices.remove(servicio.id)
+                            editingRateServiceId = null
+                        }
+                    },
                     selectedVariant = variants[servicio.id] ?: "ABIERTA",
                     onVariantChange = { variants[servicio.id] = it },
                     length = lengths[servicio.id].orEmpty(),
@@ -121,6 +144,7 @@ fun PantallaTarifas(
                     price = prices[servicio.id].orEmpty(),
                     onPriceChange = { prices[servicio.id] = it; error = null },
                     onError = { error = it },
+                    isEditing = editingRateServiceId == servicio.id,
                     onGuardar = { length, width, variant, material, price ->
                         pendingRate = PendingRate(servicio.id, servicio.nombre, length, width, variant, material, price)
                     }
@@ -141,9 +165,10 @@ fun PantallaTarifas(
                     prices.remove(rate.serviceId)
                     materials.remove(rate.serviceId)
                     editorServiceId = null
+                    editingRateServiceId = null
                     pendingRate = null
                     error = null
-                }) { Text("Confirmar y guardar") }
+                }) { Text(if (editingRateServiceId == rate.serviceId) "Confirmar actualización" else "Confirmar y guardar") }
             },
             dismissButton = { TextButton(onClick = { pendingRate = null }) { Text("Revisar") } }
         )
@@ -166,6 +191,7 @@ private fun TariffServiceCard(
     rates: List<ParametroPrecioEntity>,
     historyVisible: Boolean,
     onToggleHistory: () -> Unit,
+    onEditRate: (ParametroPrecioEntity) -> Unit,
     editorVisible: Boolean,
     onToggleEditor: () -> Unit,
     selectedVariant: String,
@@ -179,13 +205,14 @@ private fun TariffServiceCard(
     price: String,
     onPriceChange: (String) -> Unit,
     onError: (String) -> Unit,
+    isEditing: Boolean,
     onGuardar: (Double, Double, String, String, Double) -> Unit
 ) {
     Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(service.nombre, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             if (rates.isEmpty()) Text("Sin resultados para estos filtros.", style = MaterialTheme.typography.bodySmall)
-            else ApprovedRatesList(service, rates, historyVisible, onToggleHistory)
+            else ApprovedRatesList(service, rates, historyVisible, onToggleHistory, onEditRate)
             OutlinedButton(onClick = onToggleEditor, modifier = Modifier.fillMaxWidth()) {
                 Text(if (editorVisible) "Cerrar formulario" else "Agregar o actualizar tarifa")
             }
@@ -204,6 +231,7 @@ private fun TariffServiceCard(
                 price = price,
                 onPriceChange = onPriceChange,
                 onError = onError,
+                isEditing = isEditing,
                 onGuardar = onGuardar
             )
         }
@@ -215,24 +243,25 @@ private fun ApprovedRatesList(
     service: ServicioEntity,
     rates: List<ParametroPrecioEntity>,
     historyVisible: Boolean,
-    onToggleHistory: () -> Unit
+    onToggleHistory: () -> Unit,
+    onEditRate: (ParametroPrecioEntity) -> Unit
 ) {
     val currentRates = rates.filter { it.activo }
     val historicalRates = rates.filterNot { it.activo }
     if (currentRates.isEmpty()) Text("No hay precios vigentes para esta selección.", style = MaterialTheme.typography.bodySmall)
     currentRates.forEach { rate ->
-        RateSummaryCard(service, rate, historical = false)
+        RateSummaryCard(service, rate, historical = false, onEdit = { onEditRate(rate) })
     }
     if (historicalRates.isNotEmpty()) {
         OutlinedButton(onClick = onToggleHistory, modifier = Modifier.fillMaxWidth()) {
             Text(if (historyVisible) "Ocultar historial (${historicalRates.size})" else "Ver precios anteriores (${historicalRates.size})")
         }
-        if (historyVisible) historicalRates.forEach { rate -> RateSummaryCard(service, rate, historical = true) }
+        if (historyVisible) historicalRates.forEach { rate -> RateSummaryCard(service, rate, historical = true, onEdit = null) }
     }
 }
 
 @Composable
-private fun RateSummaryCard(service: ServicioEntity, rate: ParametroPrecioEntity, historical: Boolean) {
+private fun RateSummaryCard(service: ServicioEntity, rate: ParametroPrecioEntity, historical: Boolean, onEdit: (() -> Unit)?) {
         val parts = rate.concepto.removePrefix("MEDIDA:").split(':', limit = 3)
         val isLegacy = parts.size < 3
         val variant = parts.getOrNull(0).orEmpty()
@@ -266,6 +295,7 @@ private fun RateSummaryCard(service: ServicioEntity, rate: ParametroPrecioEntity
                 }
             }
         }
+        if (onEdit != null) TextButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) { Text("Editar precio") }
     }
 }
 
@@ -296,6 +326,7 @@ private fun TariffRateEditor(
     price: String,
     onPriceChange: (String) -> Unit,
     onError: (String) -> Unit,
+    isEditing: Boolean,
     onGuardar: (Double, Double, String, String, Double) -> Unit
 ) {
     Spacer(Modifier.height(4.dp))
@@ -327,7 +358,7 @@ private fun TariffRateEditor(
     }
     val materialSuggestions = when {
         servicioEsCarpas(service.nombre) -> listOf("Lino económico", "Lino liviano", "Lino pesado")
-        service.nombre.equals("Toldos", ignoreCase = true) -> listOf("Tarflex 200 gramos", "Tarflex 300 gramos", "Lona orillo azul", "Lona orillo rojo")
+        service.nombre.equals("Toldos", ignoreCase = true) -> listOf("Tarflex 200 gramos", "Tarflex 300 gramos", "Lona orillo azul", "Lona orillo rojo", "PVC")
         else -> emptyList()
     }
     if (materialSuggestions.isNotEmpty()) {
@@ -365,7 +396,7 @@ private fun TariffRateEditor(
             )
         },
         modifier = Modifier.fillMaxWidth()
-    ) { Text("Guardar precio de este tamaño") }
+    ) { Text(if (isEditing) "Guardar nueva versión del precio" else "Guardar precio de este tamaño") }
 }
 
 private fun submitRate(
@@ -381,7 +412,13 @@ private fun submitRate(
         form.material.trim(),
         form.price.toDecimal()
     )
+    val category = when {
+        servicioEsCarpas(service.nombre) -> "Carpas"
+        service.nombre.equals("Toldos", ignoreCase = true) -> "Toldos"
+        else -> service.nombre
+    }
     val validationError = input.validationError()
+        ?: if (!MaterialCatalog.accepts(category, input.material)) "Elige un material del catálogo de $category." else null
     if (validationError != null) {
         onError(validationError)
         return

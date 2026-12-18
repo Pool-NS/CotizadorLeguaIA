@@ -83,7 +83,10 @@ data class MovimientoStockEntity(
     val fecha: Long,
     val responsable: String,
     val observacion: String? = null,
-    val origen: String
+    val origen: String,
+    /** Idempotency key for append-only Firestore movement records. */
+    val cloudEventId: String = java.util.UUID.randomUUID().toString(),
+    val cloudSynced: Boolean = false
 )
 
 @Entity(
