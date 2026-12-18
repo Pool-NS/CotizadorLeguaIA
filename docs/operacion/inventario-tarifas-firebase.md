@@ -67,7 +67,8 @@ Los documentos de material y saldo se escriben juntos en una transacción Firest
 ## Límites por resolver antes de producción
 
 - La actualización prepara la versión `1.5.2` (código `10`), para que Android la reconozca como actualización de la `1.5.1` anterior.
-- Este cambio actualiza el código y las reglas versionadas; no se ha publicado `firestore.rules` en Firebase ni se ha validado la escritura/lectura con un teléfono y una cuenta real.
+- Las reglas versionadas se publicaron el 17/12/2026 en el proyecto Firebase `cotizador-leguia-poolns-2026`; la CLI confirmó `Deploy complete`. La publicación solo incluyó `firestore.rules` y no modificó documentos de Firestore.
+- La publicación de reglas no demuestra por sí sola una sincronización real desde un teléfono. Falta verificar lectura y escritura de materiales, stock y tarifas con una cuenta miembro autorizada en el dispositivo.
 - Debe verificarse que la cuenta del teléfono tenga la membresía de organización correcta. Iniciar sesión por sí solo no otorga permiso de escritura.
 - No se creó una APK firmada de producción ni se publicó en App Distribution. `assembleDebug` produce una APK de depuración, no una distribución de producción. Configura una clave de firma de publicación bajo tu custodia antes de distribuir `1.5.2`.
 - La URL HTTPS del backend de IA para `release` se toma de `aiBackendUrlRelease` en `local.properties`, que no se sube a Git. El archivo local de este entorno ya define una URL HTTPS, pero esta compilación no verificó su disponibilidad ni la respuesta de Gemini. No se incluye la clave Gemini en Android.
@@ -75,7 +76,7 @@ Los documentos de material y saldo se escriben juntos en una transacción Firest
 
 ## Verificación de compilación
 
-En Windows, con JDK 17 configurado:
+En Windows, con JDK 21 (Android Studio JBR) configurado:
 
 ```powershell
 ./gradlew.bat assembleDebug
@@ -86,4 +87,9 @@ Salidas de esta entrega:
 - Depuración: `app/build/outputs/apk/debug/app-debug.apk`.
 - Publicación optimizada sin firma: `app/build/outputs/apk/release/app-release-unsigned.apk`.
 
-Ambas compilaciones terminaron correctamente. La variante release emitió avisos R8 sobre lectura de metadatos Kotlin, por lo que requiere revisión de compatibilidad y prueba de la APK firmada antes de distribuirse. La compilación comprueba la integración Android/Room, pero no sustituye el despliegue de reglas ni la prueba de sincronización con Firestore real.
+Resultados observados el 17/12/2026:
+
+- `assembleDebug` terminó correctamente con Gradle 8.14.4 y produjo la APK local de depuración. No es una APK de producción.
+- La compilación `assembleRelease` no pudo completarse: Windows devolvió `Unable to delete directory` para `app/build/intermediates/dex/release/minifyReleaseWithR8/classes.dex`, porque otro proceso mantiene abierto ese archivo. No se forzó su eliminación. No hay evidencia de una APK release firmada ni de distribución.
+- Las 12 pruebas de reglas Firestore pasaron en el emulador local. Las reglas se desplegaron al proyecto real `cotizador-leguia-poolns-2026`; la CLI confirmó el despliegue.
+- La compilación de depuración valida compilación Android/Room, pero no reemplaza la prueba real de sincronización con Firestore desde un teléfono.
